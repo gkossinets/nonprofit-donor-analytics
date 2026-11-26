@@ -1,7 +1,7 @@
 """
-queries.py — Data query functions for the IASC Donor Analytics tool.
+queries.py — Data query functions for the donor analytics assistant.
 
-Each function is callable by Claude via tool use. They accept filter parameters,
+Each function is callable by the model via tool use. They accept filter parameters,
 build parameterized SQL queries, and return a consistent dict structure:
   {
     "results": list[dict],   # data rows
@@ -103,9 +103,9 @@ def search_donors(
 
     Parameters
     ----------
-    state : 2-letter state code (e.g., "VA", "NY", "DC")
+    state : 2-letter state code (e.g., "OH", "NY", "DC")
     city : city name (partial match OK)
-    zip_prefix : zip code prefix to filter by (e.g., "229" for Charlottesville)
+    zip_prefix : zip code prefix to filter by (e.g., "100" for Manhattan)
     donor_status : one of "active", "lapsed", "prospect", "new_donor"
     min_total_gifts / max_total_gifts : filter by lifetime giving amount
     min_gift_count : minimum number of gifts

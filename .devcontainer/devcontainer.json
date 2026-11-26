@@ -1,5 +1,5 @@
 {
-  "name": "IASC Donor Tool",
+  "name": "Donor Analytics Assistant",
   "image": "mcr.microsoft.com/devcontainers/python:3.11",
   "postCreateCommand": "pip install -r requirements.txt && python data/generate_mock_data.py",
   "forwardPorts": [8501],
@@ -13,6 +13,10 @@
     "ANTHROPIC_API_KEY": {
       "description": "Your Anthropic API key (sk-ant-...). Set this under GitHub Settings > Codespaces > Secrets.",
       "documentationUrl": "https://console.anthropic.com/settings/keys"
+    },
+    "OPENAI_API_KEY": {
+      "description": "Your OpenAI API key (sk-...), needed for the default GPT model. Set this under GitHub Settings > Codespaces > Secrets.",
+      "documentationUrl": "https://platform.openai.com/api-keys"
     }
   }
 }

@@ -1,18 +1,18 @@
-# IASC Donor Analytics Prototype
+# Nonprofit Donor Analytics
 
 ## Project overview
 
-This is a working prototype of an AI-powered donor analytics tool for the Institute for Advanced Studies in Culture (IASC), a nonprofit publisher at the University of Virginia. IASC publishes The Hedgehog Review, a journal of critical reflections on contemporary culture.
+A working prototype of an AI-powered donor analytics assistant for a small nonprofit. It is meant to be a reusable template: an organization forks it, describes itself in `knowledge/org_context.md`, sets `ORG_NAME` (and `HOME_STATE`), and points it at mock data or its own schema. The code is deliberately simple so that others can read, understand, and modify it.
 
-The prototype is being built by the course instructor (Gregory) to understand the technical challenges and provide realistic guidance to 28 graduate students building the production version in QMSS 5055 (Data Science Practicum) at Columbia University.
+The bundled data and context describe a fictional organization: a small nonprofit, based in the state set by `HOME_STATE` (default Ohio), with a publication (magazine/newsletter) whose subscribers form its main donor pipeline.
 
 ## What this tool does
 
-IASC's development team (Andrew Westhouse, Chief Development Officer; Rosemary Armato, Development Coordinator) manages donor and prospect information across Salesforce, MailChimp, and WealthEngine. They currently rely on manual effort and institutional memory to identify high-potential donors and prioritize outreach.
+A nonprofit development team (Executive Director, Development Director, Development Coordinator) typically keeps donor and prospect information in a CRM (e.g., Salesforce), an email platform (e.g., MailChimp), and a wealth-screening service (e.g., WealthEngine), and relies on manual effort and institutional memory to identify high-potential donors and prioritize outreach.
 
-This tool lets them ask natural language questions about their donor data and receive actionable, data-grounded answers. Example queries:
+This tool lets the development team ask natural language questions about their donor data and receive actionable, data-grounded answers. Example queries:
 
-- "Which long-term Hedgehog Review subscribers in NYC are likely to become donors?"
+- "Which long-term publication subscribers in NYC are likely to become donors?"
 - "Which 5 supporters would be most valuable to meet during an April fundraising trip to DC?"
 - "Show me lapsed donors who gave more than $1,000 but haven't donated in 3+ years"
 - "What's the geographic distribution of our top 50 donors?"
@@ -24,18 +24,18 @@ This tool lets them ask natural language questions about their donor data and re
 User question (Streamlit chat)
         |
         v
-Claude API (Haiku by default; switchable to Sonnet in UI) with tool use
+LLM API (GPT-5.4 mini by default; GPT-5.4 and Claude models selectable in the UI) with tool use
         |                    \
         v                     v
 Python functions that     Knowledge base
-query pandas DataFrames   (fundraising best practices,
+query SQLite / pandas     (fundraising best practices, org context,
         |                  injected into system prompt)
         v                     |
 Query results returned ------/
-to Claude
+to the model
         |
         v
-Claude generates natural language response
+The model generates a natural language response
 with data citations + best practice guidance
         |
         v
@@ -45,18 +45,19 @@ Displayed in Streamlit UI
 
 Key design decisions:
 - Structured queries via function calling (not RAG); donor data is tabular, not unstructured text
-- Claude decides which filters and operations to apply; Python executes them
+- The model decides which filters and operations to apply; Python executes them
 - SQLite for storage; pandas for in-memory analysis
-- Fundraising knowledge base loaded as markdown and injected into the system prompt (designed to be replaceable with RAG or a Claude Skill later)
+- Knowledge base loaded as markdown and injected into the system prompt (designed to be replaceable with RAG or a Skill later)
+- One set of tool definitions and query functions shared by both providers (OpenAI and Anthropic); only the API call format differs
 - Token usage tracked per API call and displayed with each response
 - Streamlit for the UI
-- No LangChain or LlamaIndex needed at this stage
+- No LangChain or LlamaIndex
 
 ## Tech stack
 
 - Python 3.11+
 - Streamlit (UI)
-- Anthropic SDK (LLM; Claude Haiku by default, Sonnet available)
+- OpenAI and Anthropic SDKs (LLM; models listed in `AVAILABLE_MODELS` in `src/config.py`)
 - SQLite (data storage)
 - pandas (data manipulation and querying)
 - plotly (optional charts)
@@ -64,82 +65,67 @@ Key design decisions:
 ## Project structure
 
 ```
-iasc-donor-tool/
+nonprofit-donor-analytics/
 ├── CLAUDE.md                  # This file
 ├── README.md                  # Setup and usage instructions
+├── LICENSE                    # MIT license
 ├── requirements.txt           # Python dependencies
 ├── .env.example               # Template for API keys
 ├── data/
 │   ├── generate_mock_data.py  # Script to create synthetic donor database
 │   ├── donors.db              # SQLite database (generated)
-│   ├── data_dictionary.md     # Field definitions and source mappings
-│   └── sample_salesforce.csv  # Real IASC sample (91 records, anonymized)
+│   └── data_dictionary.md     # Field definitions and source mappings
 ├── knowledge/
 │   ├── fundraising_best_practices.md  # Core knowledge base document
-│   ├── iasc_context.md                # IASC-specific organizational context
+│   ├── org_context.md                 # Organizational context (fill-in template)
+│   ├── app_overview.md                # How the app works
 │   └── README.md                      # How the knowledge base works and how to extend it
 ├── src/
 │   ├── app.py                 # Main Streamlit application
-│   ├── llm.py                 # Claude API integration and tool definitions
-│   ├── queries.py             # Data query functions (the "tools" Claude can call)
+│   ├── llm.py                 # LLM integration (OpenAI + Anthropic) and tool definitions
+│   ├── queries.py             # Data query functions (the "tools" the model can call)
 │   ├── knowledge.py           # Knowledge base loader and formatter
 │   ├── prompts.py             # System prompts and prompt templates
 │   ├── token_tracker.py       # Token usage tracking and cost estimation
 │   ├── usage_store.py         # Persistent SQLite log of all API calls across sessions
-│   └── config.py              # Configuration and constants
-├── tests/
-│   ├── test_queries.py        # Unit tests for query functions
-│   └── test_scenarios.py      # Behavioral test cases (user scenarios)
-└── docs/
-    └── build_log.md           # Development notes and decisions
+│   └── config.py              # Configuration and constants (models, ORG_NAME, HOME_STATE)
+└── tests/
+    ├── test_queries.py        # Unit tests for query functions
+    └── test_scenarios.py      # Behavioral test cases (user scenarios)
 ```
 
 ## Data context
 
-The real IASC sample has 91 records with 7 columns: Contact ID, Mailing Zip/Postal Code, First Gift Date, Last Gift Date, Average Gift, Total Gifts, Total Number of Gifts. Gift amounts range from $10 to $8.7M; giving histories span 1993-2025; there is a cluster of Virginia 229xx zip codes near Charlottesville (IASC's home base).
-
-The mock dataset expands this to 300 records with additional fields we expect from Salesforce, MailChimp, and WealthEngine: donor status, subscription info, email engagement, event attendance, giving vehicle, and wealth scores. See data/data_dictionary.md for details.
+The mock database has 10,000 synthetic records by default (`generate_mock_data.py --num-contacts`), with fields modeled on what a CRM, email platform, and wealth-screening service would provide: giving history, donor status, publication subscription, email engagement, event attendance, giving vehicle, and wealth scores. Donors cluster in `HOME_STATE`, with secondary concentrations in major metro areas. See `data/data_dictionary.md` for field definitions.
 
 ## Coding conventions
 
 - Use type hints for all function signatures
-- Keep functions small and well-documented; this is a teaching tool
+- Keep functions small and well-documented; the code should be easy for others to read and modify
 - Prefer explicit code over clever abstractions
 - Log all LLM calls (input tokens, output tokens, latency) for cost tracking
 - Use f-strings for formatting; avoid overly complex string templates
 - Error messages should be helpful and suggest next steps
 - Comments should explain "why" not "what"
+- Never hard-code an organization name, staff names, or location; use `ORG_NAME`, `HOME_STATE`, and `knowledge/org_context.md`
 
 ## Important constraints
 
-- API budget is limited (roughly $70 for the semester). Default model is **Haiku** (`claude-haiku-4-5-20251001`) for cost efficiency; switch to Sonnet (`claude-sonnet-4-20250514`) in the UI for more complex queries. Avoid Opus unless testing capability differences.
-- All donor data is synthetic / anonymized. Never store or display real donor PII.
+- Keep API costs low. The default model is `gpt-5.4-mini`; use cheaper models for development and testing, and reserve larger models (GPT-5.4, Claude Sonnet) for checking capability differences.
+- All donor data is synthetic. Never store, commit, or display real donor PII.
 - The tool should work offline with mock data; real data integration comes later.
-- Keep dependencies minimal; students need to understand and modify this code.
+- Keep dependencies minimal so the code stays easy to understand and modify.
 - Streamlit is the UI framework (not React, not Flask). Keep it simple.
 
 ## Common tasks
 
 - **Initial setup**: `pip install -r requirements.txt && cp .env.example .env`
-  - Then add your `ANTHROPIC_API_KEY` to `.env`
+  - Then add `OPENAI_API_KEY` (GPT models) and/or `ANTHROPIC_API_KEY` (Claude models) to `.env`
 - **Run the app**: `streamlit run src/app.py`
 - **Regenerate mock data**: `python data/generate_mock_data.py`
 - **Run tests**: `pytest tests/`
 - **Run tests without LLM calls**: `pytest tests/ -k "not llm"`
 - **Check API costs**: Token usage is displayed inline with each response and summarized in the sidebar
-
-## Build strategy: parallel subagents
-
-This project has several independent components that can be built in parallel. When using Claude Code, use subagents (via the Task tool) to parallelize work across independent workstreams:
-
-**Workstream A (data layer):** generate_mock_data.py, data_dictionary.md, sample data validation
-**Workstream B (knowledge base):** fundraising_best_practices.md, iasc_context.md, knowledge.py loader
-**Workstream C (query functions):** queries.py with all tool functions, test_queries.py
-**Workstream D (LLM + UI):** llm.py, token_tracker.py, prompts.py, app.py, config.py
-
-Dependencies: D depends on A, B, and C being complete. A, B, and C are independent of each other and should be built simultaneously. Within each workstream, build files in the order listed.
-
-After all workstreams complete, do a final integration pass: wire everything together in app.py, run the test suite, and verify the end-to-end flow.
 
 ## What "good" looks like
 
@@ -148,7 +134,7 @@ A good response from this tool:
 2. Cites specific data (names, amounts, dates) rather than vague summaries
 3. Explains its reasoning ("I filtered for donors in NYC zip codes with last gift before 2023...")
 4. Acknowledges limitations ("Note: wealth scores are estimates and may not reflect current capacity")
-5. Suggests follow-up actions when appropriate ("You might also want to check their MailChimp engagement before scheduling meetings")
+5. Suggests follow-up actions when appropriate ("You might also want to check their email engagement before scheduling meetings")
 
 A bad response:
 1. Hallucinated donor names or amounts not in the database

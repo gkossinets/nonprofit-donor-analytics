@@ -1,11 +1,12 @@
-# IASC Donor Analytics — Data Dictionary
+# Donor Analytics — Data Dictionary
 
 This document defines every field in the three database tables: **contacts**, **gifts**, and **interactions**.
+The data is synthetic and describes a fictional small nonprofit whose publication (a magazine or newsletter) has subscribers who form a donor pipeline. The source systems below are common industry examples; substitute your own.
 Source systems are:
 - **Salesforce** — CRM; primary record of donors, gift history, and contact metadata.
 - **MailChimp** — Email marketing platform; supplies email engagement metrics.
 - **WealthEngine** — Prospect research tool; supplies estimated giving capacity scores.
-- **Hedgehog Review** — Subscriber database; source for subscriber_only contacts and the `hedgehog_review_subscriber` flag.
+- **Publication subscriber list** — Separate subscriber database for the organization's publication; source for subscriber_only contacts and the `publication_subscriber` flag.
 - **Derived** — Calculated from other fields within this system; not ingested from an external source.
 
 ---
@@ -22,16 +23,16 @@ One row per person. This is the primary record linking all donor, subscriber, an
 | `first_name` | TEXT | Salesforce | Contact's first (given) name. | `Mary`, `Rajesh`, `Wei` | Never NULL. |
 | `last_name` | TEXT | Salesforce | Contact's last (family) name. | `Johnson`, `Patel`, `Okafor` | Never NULL. |
 | `email` | TEXT | Salesforce | Primary email address used for communications and MailChimp list membership. | `mary.johnson42@example.com` | NULL if no email on file; ~4% of contacts. |
-| `city` | TEXT | Salesforce | City of the contact's mailing address. | `New York`, `Charlottesville`, `Chicago` | NULL if address is incomplete; ~32% of contacts (especially subscriber_only). |
-| `state` | TEXT | Salesforce | Two-letter US state abbreviation of the contact's mailing address. | `VA`, `NY`, `DC` | NULL if address is incomplete. |
-| `zip_code` | TEXT | Salesforce | 5-digit US ZIP code of the contact's mailing address. | `22901`, `10001`, `20001` | NULL if address is incomplete. |
+| `city` | TEXT | Salesforce | City of the contact's mailing address. | `New York`, `Columbus`, `Chicago` | NULL if address is incomplete; ~32% of contacts (especially subscriber_only). |
+| `state` | TEXT | Salesforce | Two-letter US state abbreviation of the contact's mailing address. In the mock data, about a fifth of located contacts are in the organization's home state (`generate_mock_data.py --home-state`, default `$HOME_STATE` or `OH`), since donor bases cluster near home. | `OH`, `NY`, `DC` | NULL if address is incomplete. |
+| `zip_code` | TEXT | Salesforce | 5-digit US ZIP code of the contact's mailing address. | `43215`, `10001`, `20001` | NULL if address is incomplete. |
 
 ### Donor status and dates
 
 | Field | Data Type | Source | Description | Example Values | NULL Handling |
 |---|---|---|---|---|---|
-| `donor_status` | TEXT | Derived | Categorical giving status: `active` (gave within last 2 years), `lapsed` (gave 2+ years ago), `new_donor` (first gift within ~18 months), `prospect` (no gift on record), `subscriber_only` (Hedgehog Review subscriber with no Salesforce giving record). | `active`, `lapsed`, `prospect`, `new_donor`, `subscriber_only` | Never NULL; derived at data load time. |
-| `contact_created_date` | DATE | Salesforce | Date the contact record was created in Salesforce; proxy for when IASC first became aware of this person. | `2010-03-15`, `2019-11-01` | Rarely NULL; defaults to import date if unknown. |
+| `donor_status` | TEXT | Derived | Categorical giving status: `active` (gave within last 2 years), `lapsed` (gave 2+ years ago), `new_donor` (first gift within ~18 months), `prospect` (no gift on record), `subscriber_only` (publication subscriber with no Salesforce giving record). | `active`, `lapsed`, `prospect`, `new_donor`, `subscriber_only` | Never NULL; derived at data load time. |
+| `contact_created_date` | DATE | Salesforce | Date the contact record was created in Salesforce; proxy for when the organization first became aware of this person. | `2010-03-15`, `2019-11-01` | Rarely NULL; defaults to import date if unknown. |
 | `first_gift_date` | DATE | Salesforce | Date of the contact's earliest recorded gift. | `1998-12-12`, `2015-06-03` | NULL for prospects and subscriber_only (no giving history). |
 | `last_gift_date` | DATE | Salesforce | Date of the contact's most recent gift. | `2024-11-28`, `2021-03-10` | NULL for prospects. For lapsed donors, normally earlier than 2024-02-25 (see intentional data quality issues). |
 
@@ -48,7 +49,7 @@ One row per person. This is the primary record linking all donor, subscriber, an
 
 | Field | Data Type | Source | Description | Example Values | NULL Handling |
 |---|---|---|---|---|---|
-| `subscription_type` | TEXT | Salesforce | Type of Hedgehog Review subscription: `print`, `digital`, `both`, or `none`. | `digital`, `print`, `both`, `none` | Never NULL; `none` if no subscription exists. |
+| `subscription_type` | TEXT | Salesforce | Type of publication subscription: `print`, `digital`, `both`, or `none`. | `digital`, `print`, `both`, `none` | Never NULL; `none` if no subscription exists. |
 | `subscription_status` | TEXT | Salesforce | Current subscription state: `active`, `expired`, or `never` (no subscription of this type was ever held). | `active`, `expired`, `never` | Never NULL. |
 | `subscription_start_date` | DATE | Salesforce | Date the contact's first subscription began. | `2008-09-01`, `2021-01-15` | NULL when `subscription_type` is `none`. |
 
@@ -63,7 +64,7 @@ One row per person. This is the primary record linking all donor, subscriber, an
 
 | Field | Data Type | Source | Description | Example Values | NULL Handling |
 |---|---|---|---|---|---|
-| `event_attendance_count` | INTEGER | Salesforce | Total number of IASC events (galas, lectures, receptions) the contact has attended, as logged in Salesforce. | `0`, `2`, `7` | Never NULL; defaults to 0 for contacts with no event history. |
+| `event_attendance_count` | INTEGER | Salesforce | Total number of organization events (galas, lectures, receptions) the contact has attended, as logged in Salesforce. | `0`, `2`, `7` | Never NULL; defaults to 0 for contacts with no event history. |
 | `wealth_score` | INTEGER | WealthEngine | Estimated philanthropic giving capacity on a 1–10 scale (10 = highest capacity), sourced from WealthEngine screening. | `3`, `7`, `10` | NULL for a significant portion of contacts not yet screened by WealthEngine (~35% no-match rate). |
 | `notes` | TEXT | Salesforce | Free-text notes entered by development staff, such as meeting context, referral source, or communication preferences. | `Met at conference 2019`, `Prefers email contact` | NULL for most contacts with no recorded notes (~70%). |
 
@@ -73,7 +74,7 @@ One row per person. This is the primary record linking all donor, subscriber, an
 |---|---|---|---|---|---|
 | `p2g_score` | INTEGER | WealthEngine | Propensity-to-give score on a 1–99 scale; higher scores indicate stronger likelihood of making a gift. Loosely correlated with giving history and wealth score. | `72`, `15`, `88` | NULL for ~60% of contacts not yet screened. Absence does not mean low propensity. |
 | `gift_capacity_rating` | TEXT | WealthEngine | Categorical estimate of giving capacity: `Major` (top ~2%), `Mid-Level` (next ~8%), `Entry-Level` (next ~30%). Derived from p2g_score and wealth_score. | `Major`, `Mid-Level`, `Entry-Level` | NULL for ~60% of contacts (mirrors WealthEngine screening coverage). |
-| `estimated_annual_donations` | REAL | WealthEngine | Estimated total annual charitable giving by this contact across ALL organizations (not just IASC), in USD. Typically 2–50× the contact's actual IASC giving rate, since people give to many organizations. | `5000.00`, `50000.00`, `250.00` | NULL for ~60% of contacts. |
+| `estimated_annual_donations` | REAL | WealthEngine | Estimated total annual charitable giving by this contact across ALL organizations (not just this one), in USD. Typically 2–50× the contact's actual giving rate to this organization, since people give to many organizations. | `5000.00`, `50000.00`, `250.00` | NULL for ~60% of contacts. |
 
 ### Biographical fields (staff-researched)
 
@@ -81,10 +82,10 @@ One row per person. This is the primary record linking all donor, subscriber, an
 |---|---|---|---|---|---|
 | `title` | TEXT | Salesforce | Professional title or honorific, as entered by development staff. | `Professor`, `Attorney`, `Retired`, `CEO`, `Judge` | NULL for ~85% of contacts; populated only for actively cultivated donors and prospects. |
 | `deceased` | INTEGER | Salesforce | Boolean flag (1 = deceased, 0 = living). Deceased contacts must have `donor_status` of `lapsed`, `prospect`, or `subscriber_only`; `subscription_status` of `expired` or `never`; and NULL email engagement fields. | `0`, `1` | Never NULL; defaults to 0. |
-| `biography` | TEXT | Salesforce | Short free-text biographical note entered by development staff (1–2 sentences). Describes professional background and connection to IASC. | `Professor of English at UVA; longtime supporter of humanities scholarship.` | NULL for ~90% of contacts. |
-| `business_affiliations` | TEXT | Salesforce | Professional directorships or organizational affiliations. | `Board of Directors, Charlottesville Symphony Orchestra` | NULL for ~92% of contacts. |
-| `community_affiliations` | TEXT | Salesforce | Civic and community involvement. | `Rotary Club of Charlottesville; UVA Alumni Association` | NULL for ~93% of contacts. |
-| `expertise_and_interests` | TEXT | Salesforce | Areas of intellectual interest relevant to IASC's mission, as noted by staff. | `Cultural criticism, higher education policy`, `Religious history, Southern literature` | NULL for ~88% of contacts; more likely populated for active subscribers and donors. |
+| `biography` | TEXT | Salesforce | Short free-text biographical note entered by development staff (1–2 sentences). Describes professional background and connection to the organization. | `Professor of English at a state university; longtime supporter of humanities scholarship.` | NULL for ~90% of contacts. |
+| `business_affiliations` | TEXT | Salesforce | Professional directorships or organizational affiliations. | `Board of Directors, Riverside Symphony Orchestra` | NULL for ~92% of contacts. |
+| `community_affiliations` | TEXT | Salesforce | Civic and community involvement. | `Rotary Club; State University Alumni Association` | NULL for ~93% of contacts. |
+| `expertise_and_interests` | TEXT | Salesforce | Areas of intellectual interest relevant to the organization's mission, as noted by staff. | `Cultural criticism, higher education policy`, `Religious history, American regional literature` | NULL for ~88% of contacts; more likely populated for active subscribers and donors. |
 
 ### Contact preference and compliance fields
 
@@ -96,14 +97,14 @@ One row per person. This is the primary record linking all donor, subscriber, an
 | `preferred_phone` | TEXT | Salesforce | Contact's preferred phone type for outreach. | `Home`, `Mobile`, `Work` | NULL for ~70% of contacts (preference not recorded). |
 | `preferred_email` | TEXT | Salesforce | Contact's preferred email type for outreach. | `Personal`, `Work` | NULL for ~65% of contacts (preference not recorded). |
 
-### IASC-specific relationship fields
+### Organization relationship fields
 
 | Field | Data Type | Source | Description | Example Values | NULL Handling |
 |---|---|---|---|---|---|
-| `hedgehog_review_subscriber` | INTEGER | Derived | Boolean flag (1 = confirmed Hedgehog Review subscriber). Always 1 when `subscription_type != 'none'`, plus an additional ~40% of others who are subscribers in the separate HR subscriber database but may not have an active subscription_type recorded. Reflects real data fragmentation between Salesforce and the HR subscriber system. | `0`, `1` | Never NULL; defaults to 0. |
-| `institute_status` | TEXT | Salesforce | Formal relationship to the Institute for Advanced Studies in Culture: `Board Member` (~0.2%), `Fellow` (~1%), `Affiliate` (~2.6%), `Friend` (~9%), `None` (remainder). | `Fellow`, `Affiliate`, `None` | Never NULL; `None` for contacts with no formal relationship. |
-| `foundation_status` | TEXT | Derived | Relationship to the IASC Foundation (the fundraising entity). Derived from giving history: `Major Donor` (total_gifts ≥ $10,000), `Annual Donor` (total_gifts ≥ $100), `Prospect` (no giving history), `None` (gave but under $100). | `Major Donor`, `Annual Donor`, `Prospect`, `None` | Never NULL. |
-| `lead_source` | TEXT | Salesforce | How the contact first entered the database. | `Hedgehog Review`, `Event`, `Board Referral`, `Website`, `Email Campaign`, `Direct Mail`, `Other` | NULL for ~2% of contacts (source not recorded). |
+| `publication_subscriber` | INTEGER | Derived | Boolean flag (1 = confirmed subscriber to the organization's publication). Always 1 when `subscription_type != 'none'`, plus an additional ~40% of others who are subscribers in the separate publication subscriber database but may not have an active subscription_type recorded. Reflects real data fragmentation between Salesforce and the subscriber system. | `0`, `1` | Never NULL; defaults to 0. |
+| `affiliation_status` | TEXT | Salesforce | Formal relationship to the organization itself (governance and fellowship programs): `Board Member` (~0.2%), `Fellow` (~1%), `Affiliate` (~2.6%), `Friend` (~9%), `None` (remainder). | `Fellow`, `Affiliate`, `None` | Never NULL; `None` for contacts with no formal relationship. |
+| `foundation_status` | TEXT | Derived | Relationship to the organization's fundraising program. Derived from giving history: `Major Donor` (total_gifts ≥ $10,000), `Annual Donor` (total_gifts ≥ $100), `Prospect` (no giving history), `None` (gave but under $100). | `Major Donor`, `Annual Donor`, `Prospect`, `None` | Never NULL. |
+| `lead_source` | TEXT | Salesforce | How the contact first entered the database. | `Publication`, `Event`, `Board Referral`, `Website`, `Email Campaign`, `Direct Mail`, `Other` | NULL for ~2% of contacts (source not recorded). |
 
 ### Derived gift detail fields
 
@@ -126,7 +127,7 @@ One row per individual gift transaction. Prospects and subscriber_only contacts 
 |---|---|---|---|---|---|
 | `gift_id` | INTEGER (PK) | Derived | Auto-incrementing surrogate key for the gift transaction. | `1`, `42`, `1807` | Never NULL; primary key. |
 | `contact_id` | TEXT (FK) | Salesforce | Foreign key referencing `contacts.contact_id`; identifies the donor who made this gift. | `003XX00000AbCd1234` | Never NULL; every gift belongs to a contact. |
-| `gift_date` | DATE | Salesforce | Date the gift was received or processed by IASC. Biased toward November–December (year-end giving season). | `2023-12-15`, `2021-11-02` | Never NULL. |
+| `gift_date` | DATE | Salesforce | Date the gift was received or processed by the organization. Biased toward November–December (year-end giving season). | `2023-12-15`, `2021-11-02` | Never NULL. |
 | `amount` | REAL | Salesforce | Dollar value of this individual gift in USD. Always ≥ $1.00. | `100.00`, `5000.00`, `250000.00` | Never NULL. |
 | `gift_type` | TEXT | Salesforce | Categorization of the gift: `one_time`, `recurring` (part of a pledge or installment plan), `planned_giving` (bequest or deferred gift), or `event` (ticket purchase / event-linked gift). | `one_time`, `recurring` | NULL if not yet categorized in Salesforce. |
 | `campaign` | TEXT | Salesforce | Name of the fundraising campaign the gift is attributed to, as entered in Salesforce. | `Year-End Appeal 2023`, `Spring Gala 2022`, `Annual Fund 2021` | NULL for unrestricted or unattributed gifts (~25% of rows). |
@@ -135,7 +136,7 @@ One row per individual gift transaction. Prospects and subscriber_only contacts 
 
 ## Table: interactions
 
-One row per logged touchpoint between IASC staff (or systems) and a contact. The volume of interactions per contact is loosely correlated with email engagement and event attendance. Prospects and low-engagement donors may have zero rows.
+One row per logged touchpoint between development staff (or systems) and a contact. The volume of interactions per contact is loosely correlated with email engagement and event attendance. Prospects and low-engagement donors may have zero rows.
 
 | Field | Data Type | Source | Description | Example Values | NULL Handling |
 |---|---|---|---|---|---|
@@ -151,7 +152,7 @@ One row per logged touchpoint between IASC staff (or systems) and a contact. The
 
 1. **Prospects and subscriber_only vs. donors.** Contacts with `donor_status = 'prospect'` or `'subscriber_only'` have NULL in all gift-related fields (`first_gift_date`, `last_gift_date`, `total_gifts`, `total_number_of_gifts`, `average_gift`, `giving_vehicle`, `largest_gift`, `smallest_gift`, `best_gift_year`, `last_gift_amount`). Query tools must handle this explicitly to avoid filtering out these segments when they are relevant.
 
-2. **subscriber_only contacts are data-sparse.** These records simulate contacts imported from the Hedgehog Review subscriber database who have never interacted with the Foundation directly. They typically have: name, maybe an email (~80%), maybe a state/zip (~70%), subscription fields, and `hedgehog_review_subscriber=1`. Most other fields are NULL, including all wealth and biographical fields.
+2. **subscriber_only contacts are data-sparse.** These records simulate contacts imported from the publication's subscriber database who have never interacted with the fundraising program directly. They typically have: name, maybe an email (~80%), maybe a state/zip (~70%), subscription fields, and `publication_subscriber=1`. Most other fields are NULL, including all wealth and biographical fields.
 
 3. **WealthEngine coverage.** A significant portion of contacts lack `wealth_score`, `p2g_score`, `gift_capacity_rating`, and `estimated_annual_donations` because WealthEngine screening is not run on every record (~35–60% no-match rates depending on field). Absence of these scores does not imply low capacity; it means the contact has not yet been screened. Treat NULL scores as missing, not as zero.
 
@@ -217,7 +218,7 @@ WHERE donor_status = 'lapsed' AND last_gift_date > '2024-02-25';
 
 ### Issue 5: Near-duplicate records (~6 injected pairs)
 
-Six contacts from the main dataset were duplicated with slightly different emails and zip codes. This simulates the merge problem Andrew described, where the same person appears in both Salesforce and the Hedgehog Review subscriber database with slightly different contact information.
+Six contacts from the main dataset were duplicated with slightly different emails and zip codes. This simulates a common merge problem, where the same person appears in both Salesforce and the publication subscriber database with slightly different contact information.
 
 Note: because the name pool is finite, additional natural name collisions also exist in the data (two contacts with the same first and last name are not necessarily the same person). The 6 injected pairs are distinguishable because the duplicate shares the same first_name, last_name, and state/city, with only the email and zip code differing.
 

@@ -1,5 +1,5 @@
 """
-test_queries.py — Unit tests for the IASC Donor Analytics query functions.
+test_queries.py — Unit tests for the donor analytics query functions.
 
 Run with:
     pytest tests/                           # all tests
@@ -54,10 +54,10 @@ class TestSearchDonors:
         assert "summary" in result
 
     def test_state_filter_returns_only_that_state(self):
-        result = search_donors(state="VA")
-        assert result["count"] > 0, "Expected at least one VA contact in mock data"
+        result = search_donors(state="OH")
+        assert result["count"] > 0, "Expected at least one OH contact in mock data"
         for row in result["results"]:
-            assert row["state"] == "VA", f"Expected state=VA, got {row['state']}"
+            assert row["state"] == "OH", f"Expected state=OH, got {row['state']}"
 
     def test_donor_status_filter(self):
         result = search_donors(donor_status="active")
@@ -145,9 +145,9 @@ class TestSearchDonors:
             assert "new york" in (row["city"] or "").lower()
 
     def test_zip_prefix_filter(self):
-        result = search_donors(zip_prefix="229")  # Charlottesville area
+        result = search_donors(zip_prefix="432")  # Columbus, OH area
         for row in result["results"]:
-            assert (row["zip_code"] or "").startswith("229")
+            assert (row["zip_code"] or "").startswith("432")
 
     def test_last_gift_before_filter(self):
         cutoff = "2022-01-01"
@@ -171,13 +171,13 @@ class TestSearchDonors:
     def test_combined_filters(self):
         # Multiple filters should all be applied simultaneously
         result = search_donors(
-            state="VA",
+            state="OH",
             donor_status="active",
             min_total_gifts=1_000,
             limit=10,
         )
         for row in result["results"]:
-            assert row["state"] == "VA"
+            assert row["state"] == "OH"
             assert row["donor_status"] == "active"
             assert row["total_gifts"] >= 1_000
 
@@ -233,9 +233,9 @@ class TestLapsedDonors:
             assert row["total_gifts"] >= 5_000
 
     def test_state_filter(self):
-        result = get_lapsed_donors(state="VA")
+        result = get_lapsed_donors(state="OH")
         for row in result["results"]:
-            assert row["state"] == "VA"
+            assert row["state"] == "OH"
 
     def test_limit_respected(self):
         result = get_lapsed_donors(limit=3)
@@ -278,9 +278,9 @@ class TestFundraisingTrip:
             assert 0.0 <= row["score"] <= 1.0, f"score {row['score']} out of [0, 1]"
 
     def test_results_are_in_target_geography_by_state(self):
-        result = plan_fundraising_trip(target_state="VA")
+        result = plan_fundraising_trip(target_state="OH")
         for row in result["results"]:
-            assert row["state"] == "VA"
+            assert row["state"] == "OH"
 
     def test_sorted_by_score_descending(self):
         result = plan_fundraising_trip(target_state="NY", limit=10)
@@ -318,13 +318,13 @@ class TestFundraisingTrip:
                 assert (row["total_gifts"] or 0) >= 5_000
 
     def test_zip_prefix_filter(self):
-        result = plan_fundraising_trip(target_zip_prefix="229", limit=20)
+        result = plan_fundraising_trip(target_zip_prefix="432", limit=20)
         for row in result["results"]:
-            assert (row["zip_code"] or "").startswith("229")
+            assert (row["zip_code"] or "").startswith("432")
 
     def test_scores_are_deterministic(self):
-        result1 = plan_fundraising_trip(target_state="VA", limit=10)
-        result2 = plan_fundraising_trip(target_state="VA", limit=10)
+        result1 = plan_fundraising_trip(target_state="OH", limit=10)
+        result2 = plan_fundraising_trip(target_state="OH", limit=10)
         scores1 = [r["score"] for r in result1["results"]]
         scores2 = [r["score"] for r in result2["results"]]
         assert scores1 == scores2, "Scores should be deterministic for the same input"
@@ -380,7 +380,7 @@ class TestSummaryStatistics:
         assert row.get("lapsed_donors", 0) == 0 or "group_value" in row
 
     def test_filter_state(self):
-        result = get_summary_statistics(filter_state="VA")
+        result = get_summary_statistics(filter_state="OH")
         assert result["count"] > 0
 
     def test_invalid_group_by_falls_back_to_overall(self):

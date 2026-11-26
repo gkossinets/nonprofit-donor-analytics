@@ -1,8 +1,8 @@
 """
-Behavioral test scenarios for the IASC donor analytics tool.
+Behavioral test scenarios for the donor analytics assistant.
 
 These tests send natural language questions through the full pipeline
-(Claude API + tool use + data queries) and check that responses meet
+(model API + tool use + data queries) and check that responses meet
 basic quality criteria.
 
 IMPORTANT: These tests make real API calls and cost money (~$0.01-0.05 each).
@@ -56,7 +56,7 @@ def run_query(question: str) -> str:
 # ─── TestBasicDataQueries ─────────────────────────────────────────────────────
 
 class TestBasicDataQueries:
-    """Verify that Claude correctly queries and presents donor data."""
+    """Verify that the model correctly queries and presents donor data."""
 
     def test_top_donors_includes_amounts(self):
         """Top donors response must include dollar amounts."""
@@ -64,11 +64,11 @@ class TestBasicDataQueries:
         assert "$" in response, "Response should include dollar amounts"
         assert len(response) > 100, "Response should be substantive, not a one-liner"
 
-    def test_lapsed_donors_virginia_mentions_state(self):
-        """Lapsed donor query with Virginia filter must reference that state."""
-        response = run_query("Which lapsed donors in Virginia gave more than $5,000?")
-        assert "Virginia" in response or "VA" in response, (
-            "Response should explicitly mention Virginia"
+    def test_lapsed_donors_ohio_mentions_state(self):
+        """Lapsed donor query with Ohio filter must reference that state."""
+        response = run_query("Which lapsed donors in Ohio gave more than $5,000?")
+        assert "Ohio" in response or "OH" in response, (
+            "Response should explicitly mention Ohio"
         )
 
     def test_pipeline_overview_covers_multiple_statuses(self):
@@ -156,7 +156,7 @@ class TestGeographicQueries:
 # ─── TestKnowledgeBaseIntegration ─────────────────────────────────────────────
 
 class TestKnowledgeBaseIntegration:
-    """Verify that Claude draws on the fundraising knowledge base when relevant."""
+    """Verify that the model draws on the fundraising knowledge base when relevant."""
 
     def test_best_practices_query_uses_fundraising_language(self):
         """Best practices query should reference established fundraising concepts."""
@@ -186,7 +186,7 @@ class TestKnowledgeBaseIntegration:
     def test_strategy_question_does_not_hallucinate_data(self):
         """Pure strategy question should still be grounded and not invent numbers."""
         response = run_query("What are the most important metrics to track in fundraising?")
-        # A valid response discusses metrics; a bad response makes up IASC-specific numbers
+        # A valid response discusses metrics; a bad response makes up organization-specific numbers
         assert len(response) > 100, "Strategy response should be substantive"
 
 
@@ -196,12 +196,12 @@ class TestEdgeCases:
     """Test error handling, empty results, and edge cases."""
 
     def test_comparison_query_addresses_both_groups(self):
-        """A comparison between Virginia and out-of-state donors should cover both."""
+        """A comparison between Ohio (home-state) and out-of-state donors should cover both."""
         response = run_query(
-            "Compare giving patterns between Virginia donors and out-of-state donors"
+            "Compare giving patterns between Ohio donors and out-of-state donors"
         )
-        assert "Virginia" in response or "VA" in response, (
-            "Comparison should mention Virginia"
+        assert "Ohio" in response or "OH" in response, (
+            "Comparison should mention Ohio"
         )
         assert len(response) > 200, "Comparison should be substantive"
 
@@ -243,8 +243,8 @@ class TestEdgeCases:
         )
         # The follow-up should be substantive and reference geography
         assert len(follow_up_response) > 50, "Follow-up response should be substantive"
-        geo_terms = ["city", "state", "lives", "located", "based", "from", "NY", "VA",
-                     "CA", "DC", "New York", "Virginia", "California"]
+        geo_terms = ["city", "state", "lives", "located", "based", "from", "NY", "OH",
+                     "CA", "DC", "New York", "Ohio", "California"]
         mentioned = [t for t in geo_terms if t in follow_up_response]
         assert len(mentioned) >= 1, (
             "Follow-up about locations should reference geography"

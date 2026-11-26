@@ -2,10 +2,10 @@
 
 ## What it does
 
-This is an AI-powered donor analytics tool built for the Institute for Advanced Studies in Culture (IASC). It lets the development team ask natural language questions about their donor database and receive data-grounded, actionable answers — without writing SQL or navigating a reporting interface.
+This is an AI-powered donor analytics tool for a small nonprofit. It lets the development team ask natural language questions about their donor database and receive data-grounded, actionable answers — without writing SQL or navigating a reporting interface.
 
 Example questions it can answer:
-- "Which lapsed donors in Virginia gave more than $5,000?"
+- "Which lapsed donors in Ohio gave more than $5,000?"
 - "Plan a fundraising trip to NYC: who should we meet?"
 - "Which subscribers have high wealth scores but have never donated?"
 - "What does our donor pipeline look like by state?"
@@ -55,13 +55,13 @@ The LLM has access to eight query functions:
 
 ## Data
 
-The database contains ~10,000 synthetic donor records with fields drawn from three real IASC data sources:
+The database contains 10,000 synthetic donor records with fields modeled on three kinds of systems a development team typically uses:
 
-- **Salesforce:** contact info, gift dates and amounts, donor status, giving vehicle
-- **MailChimp:** subscription type/status, email open rate, last click date
-- **WealthEngine:** wealth score (1–10)
+- **CRM (e.g., Salesforce):** contact info, gift dates and amounts, donor status, giving vehicle
+- **Email platform (e.g., MailChimp):** subscription type/status, email open rate, last click date
+- **Wealth screening (e.g., WealthEngine):** wealth score (1–10)
 
-All data is **entirely synthetic** — procedurally generated to resemble real fundraising data but containing no actual IASC donor information. No real names, contact details, or giving histories are stored.
+All data is **entirely synthetic** — procedurally generated to resemble real fundraising data but containing no actual donor information. No real names, contact details, or giving histories are stored.
 
 ## Model options
 
@@ -81,7 +81,7 @@ GPT models require an `OPENAI_API_KEY`; Claude models require an `ANTHROPIC_API_
 In addition to live data queries, the app can draw on two reference documents injected into the system prompt:
 
 - **Fundraising best practices** — general principles for donor cultivation, re-engagement, moves management, and major gift strategy
-- **IASC organizational context** — IASC-specific notes on their donor base, fundraising approach, and Hedgehog Review subscriber relationships
+- **Organizational context** (`knowledge/org_context.md`) — notes on the organization's team, donor base, fundraising approach, and publication subscriber pipeline; a template each organization fills in
 
 These are only loaded when the question signals it needs them (keyword matching), saving tokens on pure data queries.
 
@@ -91,7 +91,7 @@ Every response shows an inline usage line: model, number of API calls, input/out
 
 ## Limitations
 
-- **Synthetic data only.** Real Salesforce, MailChimp, and WealthEngine integration is out of scope for this prototype.
+- **Synthetic data only.** Live CRM, email platform, and wealth screening integration is out of scope for this prototype.
 - **No authentication.** Do not deploy this app publicly with real donor data.
 - **No data export.** Results appear in the chat; there is no CSV download.
 - **No persistent conversation history.** Closing the browser tab starts a fresh session.

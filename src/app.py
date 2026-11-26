@@ -1,5 +1,5 @@
 """
-IASC Donor Analytics — Streamlit application.
+Donor Analytics Assistant — Streamlit application.
 
 Main entry point: streamlit run src/app.py
 """
@@ -14,6 +14,10 @@ import importlib.util
 
 _db_path = Path(__file__).parent.parent / "data" / "donors.db"
 if not _db_path.exists():
+    # Load .env before the generator reads HOME_STATE from the environment, so
+    # the bootstrapped data clusters in the same state the app's prompts assume.
+    from dotenv import load_dotenv
+    load_dotenv()
     _gen_path = Path(__file__).parent.parent / "data" / "generate_mock_data.py"
     spec = importlib.util.spec_from_file_location("generate_mock_data", _gen_path)
     _gen = importlib.util.module_from_spec(spec)
@@ -24,7 +28,7 @@ if not _db_path.exists():
 # Add src to path for imports so this works regardless of where streamlit is launched
 sys.path.insert(0, str(Path(__file__).parent))
 
-from config import APP_TITLE, APP_SUBTITLE, AVAILABLE_MODELS, DEFAULT_MODEL, DB_PATH
+from config import APP_TITLE, APP_SUBTITLE, AVAILABLE_MODELS, DEFAULT_MODEL, DB_PATH, HOME_STATE
 from llm import get_response
 from token_tracker import SessionTracker
 from knowledge import get_knowledge_token_estimate
@@ -33,7 +37,7 @@ from knowledge import get_knowledge_token_estimate
 
 st.set_page_config(
     page_title=APP_TITLE,
-    page_icon="H",  # Hedgehog Review initial
+    page_icon="📊",  # neutral chart icon for the browser tab
     layout="wide",
 )
 
@@ -113,7 +117,8 @@ with st.sidebar:
     sample_questions = [
         "How does this app work?",
         "Who are our top 10 donors by lifetime giving?",
-        "Which lapsed donors in Virginia should we re-engage?",
+        # Follows HOME_STATE so the question matches where the mock data clusters
+        f"Which lapsed donors in {HOME_STATE} should we re-engage?",
         "Plan a fundraising trip to NYC: who should we meet?",
         "How many subscribers have never donated but have high wealth scores?",
         "What does our donor pipeline look like?",
@@ -151,7 +156,7 @@ with st.sidebar:
             st.session_state.selected_model = model_id
             break
 
-    # Knowledge base size hint — helps students understand token costs
+    # Knowledge base size hint — shows what each query costs in input tokens
     kb_tokens = get_knowledge_token_estimate()
     st.caption(f"Knowledge base: ~{kb_tokens:,} tokens per query")
 
@@ -173,7 +178,7 @@ st.caption(APP_SUBTITLE)
 st.warning(
     "**Synthetic data only.** All donor names, contact details, gift amounts, and "
     "engagement records shown here are computer-generated and fictitious. This prototype "
-    "does not contain real IASC donor information, confidential fundraising data, or "
+    "does not contain real donor information, confidential fundraising data, or "
     "personally identifiable information of any kind.",
     icon="⚠️",
 )
@@ -213,7 +218,7 @@ if user_input:
         for m in st.session_state.messages[:-1]
     ]
 
-    # Call Claude with a live progress display using st.status.
+    # Call the model with a live progress display using st.status.
     # progress_callback updates the status label at each step so the user can
     # see which tool is being called rather than staring at a static spinner.
     with st.chat_message("assistant"):

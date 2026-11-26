@@ -1,16 +1,18 @@
 """
 generate_mock_data.py
 =====================
-Generates a synthetic donor database for the IASC Donor Analytics prototype.
-All records are fictional; no real PII is used.
+Generates a synthetic donor database for the donor analytics assistant: a
+small nonprofit whose publication (magazine or newsletter) subscribers form a
+donor pipeline. All records are fictional; no real PII is used.
 
-Default run (5,000 contacts, SQLite output):
+Default run (10,000 contacts, SQLite output, home state from $HOME_STATE or OH):
     python data/generate_mock_data.py
 
 Examples:
     python data/generate_mock_data.py --num-contacts 500 --seed 99
     python data/generate_mock_data.py --num-contacts 5000 --csv --output data/donors.csv
     python data/generate_mock_data.py --prospect-pct 0.60 --active-pct 0.07
+    python data/generate_mock_data.py --home-state IL
 
 Requires: Python 3.11+ standard library only (no third-party packages).
 """
@@ -18,6 +20,7 @@ Requires: Python 3.11+ standard library only (no third-party packages).
 import argparse
 import csv
 import math
+import os
 import random
 import sqlite3
 import sys
@@ -33,13 +36,13 @@ FIRST_NAMES = [
     "Joseph", "Jessica", "Thomas", "Sarah", "Charles", "Karen", "Christopher",
     "Lisa", "Daniel", "Nancy", "Matthew", "Betty", "Anthony", "Margaret",
     "Mark", "Sandra", "Donald", "Ashley", "Steven", "Dorothy", "Paul",
-    "Kimberly", "Andrew", "Emily", "Kenneth", "Donna", "George", "Michelle",
+    "Kimberly", "Owen", "Emily", "Kenneth", "Donna", "George", "Michelle",
     "Joshua", "Carol", "Kevin", "Amanda", "Brian", "Melissa", "Edward",
     "Deborah", "Ronald", "Stephanie", "Timothy", "Rebecca", "Jason", "Sharon",
     "Jeffrey", "Laura", "Ryan", "Cynthia", "Jacob", "Kathleen", "Gary", "Amy",
     "Nicholas", "Angela", "Eric", "Shirley", "Jonathan", "Anna", "Stephen",
     "Brenda", "Larry", "Pamela", "Justin", "Emma", "Scott", "Nicole",
-    "Brandon", "Helen", "Raymond", "Samantha", "Frank", "Katherine", "Gregory",
+    "Brandon", "Helen", "Raymond", "Samantha", "Frank", "Katherine", "Vincent",
     "Christine", "Benjamin", "Debra", "Samuel", "Rachel", "Carolyn", "Patrick",
     "Janet", "Alexander", "Catherine", "Jack", "Frances", "Dennis", "Ann",
     "Jerry", "Joyce", "Tyler", "Diana", "Aaron", "Alice", "Jose", "Julie",
@@ -90,56 +93,56 @@ TITLES = [
 # Biographical content pools — staff-entered research notes
 # ---------------------------------------------------------------------------
 BIOGRAPHIES_POOL = [
-    "Professor of English at UVA; longtime supporter of humanities scholarship.",
-    "Retired attorney; served on Foundation board 2010-2018.",
-    "Emeritus professor of sociology at Georgetown; founding donor to the Institute.",
+    "Professor of English at a state university; longtime supporter of humanities scholarship.",
+    "Retired attorney; served on the organization's board 2010-2018.",
+    "Emeritus professor of sociology; founding donor to the organization.",
     "Physician and philanthropist; supports humanities research as a counterweight to STEM focus.",
     "Former partner at Sullivan & Cromwell; active in arts and cultural philanthropy.",
     "Retired federal judge; supporter of institutions that bridge law and culture.",
     "Professor of religious studies; author of three books on American evangelical culture.",
-    "Dean emerita of arts and sciences at the University of Virginia.",
+    "Dean emerita of arts and sciences at a private liberal arts college.",
     "Investor and arts patron; serves on boards of several cultural institutions.",
     "Retired diplomat; supporter of cultural exchange programs and international scholarship.",
-    "Professor of political philosophy; longtime reader of The Hedgehog Review.",
+    "Professor of political philosophy; longtime reader of the magazine.",
     "Retired hospital administrator; supporter of humanities education in medical training.",
     "Attorney specializing in philanthropy law; advises several family foundations.",
     "Technology entrepreneur; passionate about the role of the humanities in civic life.",
-    "Professor of American history; consulting editor for The Hedgehog Review.",
+    "Professor of American history; contributing editor for the magazine.",
 ]
 
 BUSINESS_AFFILIATIONS_POOL = [
-    "Board of Directors, Charlottesville Symphony Orchestra",
+    "Board of Directors, Riverside Symphony Orchestra",
     "Partner, Sullivan & Cromwell LLP",
-    "Advisory Board, Virginia Foundation for the Humanities",
-    "Board of Trustees, Shenandoah Valley Bach Festival",
+    "Advisory Board, State Humanities Council",
+    "Board of Trustees, Lakeshore Bach Festival",
     "Managing Director, Cornerstone Capital Advisors",
-    "Senior Partner, Bowles Rice LLP",
-    "Board of Directors, United Way of Greater Charlottesville",
-    "Advisory Council, American Enterprise Institute",
+    "Senior Partner, Hartwell & Pierce LLP",
+    "Board of Directors, United Way of the Metro Area",
+    "Advisory Council, Brookfield Policy Institute",
     "Board Member, National Endowment for the Humanities Advisory Board",
-    "Director, Monticello Foundation",
-    "Board of Trustees, Colonial Williamsburg Foundation",
+    "Director, Maple Hill Historic Estate Foundation",
+    "Board of Trustees, Old Harbor Living History Museum",
 ]
 
 COMMUNITY_AFFILIATIONS_POOL = [
-    "Rotary Club of Charlottesville; UVA Alumni Association",
-    "Junior League of Richmond; Arts Council of Greater Richmond",
-    "Charlottesville Area Community Foundation",
-    "Virginia Humanities Council; Albemarle County Historical Society",
-    "National Trust for Historic Preservation; Preservation Virginia",
-    "St. Anne's Parish, Charlottesville; Piedmont Environmental Council",
+    "Rotary Club; State University Alumni Association",
+    "Junior League; Arts Council of the Metro Area",
+    "Greater Riverside Community Foundation",
+    "State Humanities Council; County Historical Society",
+    "National Trust for Historic Preservation; Statewide Preservation League",
+    "St. Anne's Parish; Valley Environmental Council",
     "Harvard Club of Washington DC; Kennedy Center Patron",
-    "UVA Darden School Foundation Board; Charlottesville Area Chamber of Commerce",
+    "Business School Foundation Board; Metro Area Chamber of Commerce",
 ]
 
 EXPERTISE_POOL = [
     "Cultural criticism, higher education policy",
-    "Religious history, Southern literature",
+    "Religious history, American regional literature",
     "Sociology of religion, nonprofit management",
     "American intellectual history, political philosophy",
     "Philanthropy law, estate planning",
     "Medical humanities, bioethics",
-    "Environmental history, Appalachian studies",
+    "Environmental history, Great Lakes regional studies",
     "Race and ethnicity in American culture",
     "Higher education administration, faculty governance",
     "Cultural economics, arts philanthropy",
@@ -151,7 +154,7 @@ EXPERTISE_POOL = [
 # Lead source pool and weights
 # ---------------------------------------------------------------------------
 LEAD_SOURCES = [
-    "Hedgehog Review", "Event", "Board Referral", "Website",
+    "Publication", "Event", "Board Referral", "Website",
     "Email Campaign", "Direct Mail", "Other", None,
 ]
 LEAD_SOURCE_WEIGHTS = [35, 12, 8, 10, 15, 10, 8, 2]
@@ -166,21 +169,21 @@ PREFERRED_EMAILS = ["Personal", "Work", None]
 PREFERRED_EMAIL_WEIGHTS = [20, 15, 65]
 
 # ---------------------------------------------------------------------------
-# Institute status pool and weights (weighted to produce ~0.3% Board, ~1% Fellow, etc.)
+# Affiliation status pool and weights (weighted to produce ~0.3% Board, ~1% Fellow, etc.)
 # ---------------------------------------------------------------------------
-INSTITUTE_STATUSES = ["Board Member", "Fellow", "Affiliate", "Friend", "None"]
-INSTITUTE_STATUS_WEIGHTS = [3, 10, 30, 100, 857]
+AFFILIATION_STATUSES = ["Board Member", "Fellow", "Affiliate", "Friend", "None"]
+AFFILIATION_STATUS_WEIGHTS = [3, 10, 30, 100, 857]
 
 # ---------------------------------------------------------------------------
 # Geographic configuration
 # State weights → cumulative probability used with random.random()
 # ---------------------------------------------------------------------------
 
-# Each entry: (state, weight, zip_prefix)
-# Zip prefixes chosen for realism (see CLAUDE.md for rationale).
+# Each entry: (state, baseline weight, [zip_prefixes]).
+# Baseline weights describe a national readership concentrated in large metros.
+# The organization's home state is boosted on top of this (see
+# HOME_STATE_WEIGHT), because real donor bases cluster near home.
 GEO_CONFIG = [
-    # (state, weight, [zip_prefixes])
-    ("VA", 20, ["229", "220", "230"]),   # Virginia — IASC home base
     ("NY", 15, ["100", "101", "112"]),   # NYC metro
     ("DC",  7, ["200", "202", "203"]),   # Washington DC
     ("MD",  5, ["207", "208", "209"]),   # Maryland suburbs
@@ -202,11 +205,38 @@ GEO_CONFIG = [
     ("NJ",  1, ["070", "071", "080"]),   # New Jersey
 ]
 
-# Unpack for weighted selection
-_GEO_STATES  = [g[0] for g in GEO_CONFIG]
-_GEO_WEIGHTS = [g[1] for g in GEO_CONFIG]
-_GEO_ZIPS    = [g[2] for g in GEO_CONFIG]
-_GEO_TOTAL   = sum(_GEO_WEIGHTS)
+# Weight given to the home state: roughly a fifth of all located contacts.
+HOME_STATE_WEIGHT = 20
+
+# Read the env var directly (rather than importing src.config) so the generator
+# stays a standalone, stdlib-only script.
+DEFAULT_HOME_STATE = os.environ.get("HOME_STATE", "OH").upper()
+
+SUPPORTED_STATES = [g[0] for g in GEO_CONFIG]
+
+
+def build_geo_weights(home_state: str) -> list[tuple[str, int, list[str]]]:
+    """Return GEO_CONFIG with the home state's weight boosted.
+
+    Args:
+        home_state: Two-letter state code; must appear in GEO_CONFIG.
+
+    Returns:
+        A new list of (state, weight, zip_prefixes) tuples.
+
+    Raises:
+        ValueError: If home_state has no city/zip data in GEO_CONFIG.
+    """
+    home_state = home_state.upper()
+    if home_state not in SUPPORTED_STATES:
+        raise ValueError(
+            f"Unsupported home state {home_state!r}. "
+            f"Choose one of: {', '.join(sorted(SUPPORTED_STATES))}."
+        )
+    return [
+        (state, max(weight, HOME_STATE_WEIGHT) if state == home_state else weight, prefixes)
+        for state, weight, prefixes in GEO_CONFIG
+    ]
 
 # ---------------------------------------------------------------------------
 # Donor-status weights — realistic for a small nonprofit
@@ -326,19 +356,28 @@ def weighted_choice(population: list, weights: list):
     return population[-1]
 
 
-def pick_geo():
-    """Return (state, zip_code) using configured geographic weights."""
-    r = random.random() * _GEO_TOTAL
+def pick_geo(geo_weights: list[tuple[str, int, list[str]]]) -> tuple[str, str]:
+    """Return (state, zip_code) drawn from the given geographic weights.
+
+    Args:
+        geo_weights: Output of build_geo_weights().
+
+    Returns:
+        Tuple of (two-letter state code, 5-digit zip code).
+    """
+    total = sum(weight for _, weight, _ in geo_weights)
+    r = random.random() * total
     cumulative = 0.0
-    for state, weight, prefixes in GEO_CONFIG:
+    for state, weight, prefixes in geo_weights:
         cumulative += weight
         if r <= cumulative:
             prefix = random.choice(prefixes)
             suffix = f"{random.randint(0, 99):02d}"
             zip_code = prefix + suffix
             return state, zip_code
-    # Fallback (should not happen)
-    return "VA", "22901"
+    # Floating-point edge case: fall back to the last configured state
+    state, _, prefixes = geo_weights[-1]
+    return state, prefixes[0] + "01"
 
 
 def generate_contact_id() -> str:
@@ -497,8 +536,8 @@ def derive_estimated_annual_donations(
     gift_capacity_rating: str | None,
 ) -> float | None:
     """
-    Estimated annual charitable giving across ALL organizations (not just IASC).
-    NULL for ~60%. When present, 2-50x their actual average annual IASC gift.
+    Estimated annual charitable giving across ALL organizations (not just ours).
+    NULL for ~60%. When present, 2-50x their actual average annual gift to us.
     """
     if random.random() < 0.60:
         return None
@@ -508,10 +547,10 @@ def derive_estimated_annual_donations(
     # Years of giving history (at least 1)
     today = date(2026, 2, 25)
     years = max(1, (today - first_gift_date).days / 365.25)
-    annual_iasc = total_gifts / years
+    annual_to_org = total_gifts / years
     # People typically give to multiple organizations; multiply by 2-50x
     multiplier = random.uniform(2.0, 50.0)
-    estimate = annual_iasc * multiplier
+    estimate = annual_to_org * multiplier
     # Clamp to reasonable range
     return round(max(100.0, min(500_000.0, estimate)), 2)
 
@@ -542,15 +581,18 @@ def generate_contacts(
     active_pct: float = 0.08,
     lapsed_pct: float = 0.25,
     new_donor_pct: float = 0.05,
+    home_state: str = DEFAULT_HOME_STATE,
 ) -> list[dict]:
     """
     Generate n synthetic donor contact records.
     Status percentages must sum to ≤ 1.0; remainder becomes subscriber_only.
+    Located contacts cluster in home_state (see build_geo_weights).
 
     Returns a list of dicts matching the contacts table schema.
     """
     contacts = []
     used_ids: set[str] = set()
+    geo_weights = build_geo_weights(home_state)
 
     today = date(2026, 2, 25)          # "current date" for the prototype
     lapsed_cutoff = date(2024, 2, 25)  # last_gift_date before this → lapsed
@@ -583,7 +625,7 @@ def generate_contacts(
         # --- Geography ---
         # subscriber_only contacts are sometimes geo-sparse
         if random.random() < 0.70:
-            state, zip_code = pick_geo()
+            state, zip_code = pick_geo(geo_weights)
             city = _city_for_state(state)
         else:
             state, zip_code, city = None, None, None
@@ -656,10 +698,10 @@ def generate_contacts(
                 "email_opt_out":            0,
                 "preferred_phone":          None,
                 "preferred_email":          None,
-                "hedgehog_review_subscriber": 1,  # always 1 for subscriber_only
-                "institute_status":         "None",
+                "publication_subscriber":   1,  # always 1 for subscriber_only
+                "affiliation_status":         "None",
                 "foundation_status":        "Prospect",
-                "lead_source":              "Hedgehog Review",
+                "lead_source":              "Publication",
                 "largest_gift":             None,
                 "smallest_gift":            None,
                 "best_gift_year":           None,
@@ -800,15 +842,15 @@ def generate_contacts(
         preferred_phone = weighted_choice(PREFERRED_PHONES, PREFERRED_PHONE_WEIGHTS)
         preferred_email = weighted_choice(PREFERRED_EMAILS, PREFERRED_EMAIL_WEIGHTS)
 
-        # hedgehog_review_subscriber: always 1 when subscription_type != 'none',
+        # publication_subscriber: always 1 when subscription_type != 'none',
         # plus ~40% of the remainder (fragmented subscriber data)
         if subscription_type != "none":
-            hedgehog_review_subscriber = 1
+            publication_subscriber = 1
         else:
-            hedgehog_review_subscriber = 1 if random.random() < 0.40 else 0
+            publication_subscriber = 1 if random.random() < 0.40 else 0
 
-        # Institute and foundation status
-        institute_status = weighted_choice(INSTITUTE_STATUSES, INSTITUTE_STATUS_WEIGHTS)
+        # Affiliation and foundation status
+        affiliation_status = weighted_choice(AFFILIATION_STATUSES, AFFILIATION_STATUS_WEIGHTS)
         foundation_status = derive_foundation_status(total_gifts, donor_status)
 
         # Lead source
@@ -853,8 +895,8 @@ def generate_contacts(
             "email_opt_out":            email_opt_out,
             "preferred_phone":          preferred_phone,
             "preferred_email":          preferred_email,
-            "hedgehog_review_subscriber": hedgehog_review_subscriber,
-            "institute_status":         institute_status,
+            "publication_subscriber":   publication_subscriber,
+            "affiliation_status":         affiliation_status,
             "foundation_status":        foundation_status,
             "lead_source":              lead_source,
             # Derived gift fields — filled in by compute_derived_gift_fields()
@@ -870,7 +912,6 @@ def generate_contacts(
 def _city_for_state(state: str) -> str:
     """Return a plausible city name for a given state abbreviation."""
     city_map = {
-        "VA": ["Charlottesville", "Richmond", "Alexandria", "Arlington", "Roanoke"],
         "NY": ["New York", "Brooklyn", "Manhattan", "Bronx", "Buffalo"],
         "DC": ["Washington"],
         "MD": ["Bethesda", "Chevy Chase", "Silver Spring", "Rockville", "Annapolis"],
@@ -886,7 +927,7 @@ def _city_for_state(state: str) -> str:
         "WA": ["Seattle", "Bellevue", "Redmond", "Kirkland", "Olympia"],
         "CO": ["Denver", "Boulder", "Fort Collins", "Colorado Springs", "Aspen"],
         "MN": ["Minneapolis", "St. Paul", "Edina", "Minnetonka", "Bloomington"],
-        "MO": ["St. Louis", "Kansas City", "Clayton", "Ladue", "Columbia"],
+        "MO": ["St. Louis", "Kansas City", "Clayton", "Ladue", "Jefferson City"],
         "AZ": ["Phoenix", "Scottsdale", "Tempe", "Tucson", "Mesa"],
         "TN": ["Nashville", "Memphis", "Knoxville", "Chattanooga", "Brentwood"],
         "NJ": ["Princeton", "Hoboken", "Montclair", "Summit", "Morristown"],
@@ -1047,7 +1088,7 @@ def _interaction_details(itype: str) -> str | None:
         "mail_sent": [
             "Annual Fund appeal letter",
             "Holiday card",
-            "Hedgehog Review print copy",
+            "Print magazine issue",
             "Planned giving brochure",
             "Stewardship impact report",
         ],
@@ -1261,8 +1302,8 @@ CREATE TABLE IF NOT EXISTS contacts (
     email_opt_out               INTEGER DEFAULT 0,
     preferred_phone             TEXT,
     preferred_email             TEXT,
-    hedgehog_review_subscriber  INTEGER DEFAULT 0,
-    institute_status            TEXT,
+    publication_subscriber      INTEGER DEFAULT 0,
+    affiliation_status            TEXT,
     foundation_status           TEXT,
     lead_source                 TEXT,
     largest_gift                REAL,
@@ -1305,8 +1346,8 @@ _CONTACT_COLUMNS = [
     "title", "deceased", "biography", "business_affiliations",
     "community_affiliations", "expertise_and_interests",
     "do_not_contact", "do_not_call", "email_opt_out",
-    "preferred_phone", "preferred_email", "hedgehog_review_subscriber",
-    "institute_status", "foundation_status", "lead_source",
+    "preferred_phone", "preferred_email", "publication_subscriber",
+    "affiliation_status", "foundation_status", "lead_source",
     "largest_gift", "smallest_gift", "best_gift_year", "last_gift_amount",
 ]
 
@@ -1457,12 +1498,12 @@ def print_summary(
     total_gift_txn = sum(g["amount"] for g in gifts)
     print(f"\nTotal across all gift transactions: ${total_gift_txn:>14,.2f}")
 
-    # --- Institute status distribution ---
+    # --- Affiliation status distribution ---
     inst_counts: dict[str, int] = {}
     for c in contacts:
-        v = c.get("institute_status") or "None"
+        v = c.get("affiliation_status") or "None"
         inst_counts[v] = inst_counts.get(v, 0) + 1
-    print("\nInstitute status distribution:")
+    print("\nAffiliation status distribution:")
     for v, count in sorted(inst_counts.items(), key=lambda x: -x[1]):
         print(f"  {v:<20} {count:>5}  ({count/n*100:.1f}%)")
 
@@ -1515,6 +1556,7 @@ def generate_dataset(
     new_donor_pct: float = 0.05,
     major_donor_count: int = 15,
     total_fundraising_target: float = 10_000_000,
+    home_state: str = DEFAULT_HOME_STATE,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """
     Generate a complete synthetic donor dataset.  Returns (contacts, gifts, interactions).
@@ -1536,6 +1578,8 @@ def generate_dataset(
             (Currently informational; gift distribution handles this naturally.)
         total_fundraising_target: Approximate total dollar target across all gifts.
             (Currently informational; used for sanity-checking summary output.)
+        home_state: Two-letter code of the state where the organization is
+            based; located contacts cluster there. Must be in GEO_CONFIG.
 
     Returns:
         Tuple of (contacts, gifts, interactions) as lists of dicts.
@@ -1549,6 +1593,7 @@ def generate_dataset(
         active_pct=active_pct,
         lapsed_pct=lapsed_pct,
         new_donor_pct=new_donor_pct,
+        home_state=home_state,
     )
 
     print("Generating gift transactions...")
@@ -1580,12 +1625,19 @@ def generate_dataset(
 def _parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(
-        description="Generate synthetic donor data for the IASC Donor Analytics prototype.",
+        description="Generate a synthetic nonprofit donor database for the donor analytics assistant.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         "--num-contacts", type=int, default=10000,
         help="Number of contact records to generate.",
+    )
+    parser.add_argument(
+        "--home-state", type=str.upper, default=DEFAULT_HOME_STATE,
+        choices=sorted(SUPPORTED_STATES), metavar="STATE",
+        help="Two-letter code of the organization's home state; located contacts "
+             "cluster there. Defaults to $HOME_STATE if set. "
+             f"Supported: {', '.join(sorted(SUPPORTED_STATES))}.",
     )
     parser.add_argument(
         "--seed", type=int, default=42,
@@ -1624,7 +1676,15 @@ def _parse_args() -> argparse.Namespace:
         "--total-fundraising-target", type=float, default=10_000_000,
         help="Approximate total dollar target across all gifts (for summary reporting).",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    # argparse checks `choices` only for values typed on the command line, not
+    # for the default, so a bad $HOME_STATE would otherwise surface as a traceback.
+    if args.home_state not in SUPPORTED_STATES:
+        parser.error(
+            f"HOME_STATE={args.home_state!r} is not supported. "
+            f"Choose one of: {', '.join(sorted(SUPPORTED_STATES))}."
+        )
+    return args
 
 
 def main() -> None:
@@ -1661,6 +1721,7 @@ def main() -> None:
         new_donor_pct=args.new_donor_pct,
         major_donor_count=args.major_donor_count,
         total_fundraising_target=args.total_fundraising_target,
+        home_state=args.home_state,
     )
 
     # Write output

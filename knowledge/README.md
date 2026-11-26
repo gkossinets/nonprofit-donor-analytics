@@ -5,11 +5,12 @@ This directory contains reference documents that are loaded into the AI system's
 ## What these files are
 
 - `fundraising_best_practices.md`: A practitioner's reference covering donor segmentation, lapsed donor re-engagement, major gift strategy, prospect research, email engagement benchmarks, and key metrics.
-- `iasc_context.md`: IASC-specific organizational context — who the development team is, what data systems they use, what their donor base looks like, and known data quality limitations.
+- `org_context.md`: organizational context, written as a fill-in template — the organization's mission, development team roles, data systems, donor base, and known data quality limitations. Edit it to describe your own organization.
+- `app_overview.md`: a description of how the app itself works, loaded when a user asks about the tool.
 
 ## How they are used
 
-The file `src/knowledge.py` reads both documents and formats them as XML-tagged sections, which are then injected into the Claude system prompt at the start of each session. Claude uses these documents to give advice that is grounded in fundraising best practices and calibrated to IASC's specific situation.
+The file `src/knowledge.py` reads the documents and formats them as XML-tagged sections, which are then injected into the system prompt when a question calls for them. The model uses these documents to give advice that is grounded in fundraising best practices and calibrated to the organization's specific situation.
 
 ## How to add or update content
 
@@ -21,4 +22,4 @@ The current approach (full-document injection into the system prompt) is simple 
 
 - **RAG pipeline:** Chunk documents, embed them, and retrieve only the most relevant passages per query. Reduces token cost and improves precision for large collections.
 - **Claude Skill:** Package the knowledge base as a reusable skill with its own tools and retrieval logic, callable across multiple applications.
-- **MCP server:** Expose the knowledge base as a Model Context Protocol server, allowing Claude to query it on demand rather than loading everything upfront.
+- **MCP server:** Expose the knowledge base as a Model Context Protocol server, allowing the model to query it on demand rather than loading everything upfront.

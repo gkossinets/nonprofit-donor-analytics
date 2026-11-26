@@ -1,16 +1,20 @@
-# IASC Donor Analytics
+# Nonprofit Donor Analytics
 
-An AI-powered donor intelligence prototype for the Institute for Advanced Studies in Culture (IASC), a nonprofit research center and publisher at the University of Virginia. The tool lets a development team ask natural language questions about their donor database — "Which lapsed donors in Virginia gave more than $5,000?", "Plan a fundraising trip to NYC", "Who are our highest-potential prospects?" — and receive data-grounded, actionable answers. An LLM (Claude or GPT, selectable in the sidebar) handles intent parsing and response synthesis; Python functions query a SQLite database and return structured results; a curated knowledge base of fundraising best practices is injected into the system prompt so every answer is informed by domain expertise.
+A donor analytics assistant for small nonprofits. A development team asks questions about its donor database in plain English — "Which lapsed donors in Ohio gave more than $5,000?", "Plan a fundraising trip to NYC", "Who are our highest-potential prospects?" — and gets data-grounded, actionable answers that cite specific donors, amounts, and dates.
 
-> **This repository uses entirely synthetic data.** The donor database is generated procedurally by `data/generate_mock_data.py` and contains no real names, contact information, giving history, or any other actual IASC data. No real donor data has ever been committed to this repository.
+An LLM (GPT or Claude, selectable in the sidebar) interprets the question and writes the answer; Python functions query a SQLite database and return structured results; a knowledge base of fundraising best practices and organizational context is injected into the system prompt so answers fit how development work is actually done. The repository is a template: fill in your organization's context file, generate mock data (or point the queries at your own schema), and run it.
+
+![Screenshot of the Streamlit chat interface answering a donor question with mock data](docs/screenshot.png)
+
+> **This repository uses entirely synthetic data.** The donor database is generated procedurally by `data/generate_mock_data.py` and contains no real names, contact information, giving history, or any other actual donor data. No real donor data has ever been committed to this repository.
 
 ---
 
 ## Setup
 
 ```bash
-git clone <repo-url>
-cd iasc-donor-tool
+git clone https://github.com/gkossinets/nonprofit-donor-analytics.git
+cd nonprofit-donor-analytics
 
 # Install dependencies (Python 3.11+ required)
 pip install -r requirements.txt
@@ -21,7 +25,7 @@ cp .env.example .env
 #   ANTHROPIC_API_KEY=sk-ant-...   (required for Claude models)
 #   OPENAI_API_KEY=sk-...          (required for GPT models)
 
-# Generate the mock donor database (300 synthetic records)
+# Generate the mock donor database (10,000 synthetic records)
 python data/generate_mock_data.py
 
 # Launch the app
@@ -67,7 +71,7 @@ Note: do not use real donor data with this deployment. The app has no authentica
 
 ## Using the app
 
-**Chat interface:** Type any question about donors in the chat box at the bottom of the page. Claude will call one or more data query functions, synthesize the results, and display a response with specific names, amounts, and dates from the database.
+**Chat interface:** Type any question about donors in the chat box at the bottom of the page. The model (GPT-5.4 mini by default) will call one or more data query functions, synthesize the results, and display a response with specific names, amounts, and dates from the database.
 
 **Sample questions:** The left sidebar contains eight pre-written example queries. Click any of them to send it directly to the chat without typing.
 
@@ -108,42 +112,42 @@ Displayed in Streamlit UI
 
 **Key design decisions:**
 
-- **Tool use, not RAG:** Donor data is tabular and well-structured. Claude decides which filters and operations to apply; Python executes parameterized SQL queries. This is more reliable and cheaper than embedding donor records.
-- **Knowledge base injection:** Fundraising best practices and IASC-specific context are loaded as markdown and appended to the system prompt on every call. This is simple, transparent, and easy to extend.
+- **Tool use, not RAG:** Donor data is tabular and well-structured. The model decides which filters and operations to apply; Python executes parameterized SQL queries. This is more reliable and cheaper than embedding donor records.
+- **Knowledge base injection:** Fundraising best practices and organizational context are loaded as markdown and appended to the system prompt when a question calls for them. This is simple, transparent, and easy to extend.
 - **Token tracking:** Every API call is timed and counted. Costs are displayed inline so users develop intuition for what different query types cost.
-- **No LangChain or LlamaIndex:** The tool use loop is implemented directly with the Anthropic and OpenAI SDKs. This is intentional — the code is easier to read, debug, and teach. Both providers share the same tool definitions and query functions; only the API call format differs.
+- **No LangChain or LlamaIndex:** The tool use loop is implemented directly with the Anthropic and OpenAI SDKs. This is intentional — the code is easier to read, debug, and modify. Both providers share the same tool definitions and query functions; only the API call format differs.
 
 ---
 
 ## Project structure
 
 ```
-iasc-donor-tool/
+nonprofit-donor-analytics/
 ├── README.md                  # This file
+├── LICENSE                    # MIT license
 ├── requirements.txt           # Python dependencies
 ├── .env.example               # Template for API keys
 ├── data/
 │   ├── generate_mock_data.py  # Script to create synthetic donor database
 │   ├── donors.db              # SQLite database (generated)
-│   ├── data_dictionary.md     # Field definitions and source mappings
-│   └── sample_salesforce.csv  # Real IASC sample (91 records, anonymized)
+│   └── data_dictionary.md     # Field definitions and source mappings
 ├── knowledge/
 │   ├── fundraising_best_practices.md  # Core knowledge base document
-│   ├── iasc_context.md                # IASC-specific organizational context
+│   ├── org_context.md                 # Organizational context (fill-in template)
+│   ├── app_overview.md                # How the app works (for questions about the tool)
 │   └── README.md                      # How the knowledge base works
 ├── src/
 │   ├── app.py                 # Main Streamlit application
 │   ├── llm.py                 # LLM integration (Claude + OpenAI) and tool definitions
-│   ├── queries.py             # Data query functions (the "tools" Claude can call)
+│   ├── queries.py             # Data query functions (the "tools" the model can call)
 │   ├── knowledge.py           # Knowledge base loader and formatter
 │   ├── prompts.py             # System prompts and prompt templates
 │   ├── token_tracker.py       # Token usage tracking and cost estimation
+│   ├── usage_store.py         # Persistent SQLite log of API calls across sessions
 │   └── config.py              # Configuration and constants
-├── tests/
-│   ├── test_queries.py        # Unit tests for query functions (no API calls)
-│   └── test_scenarios.py      # Behavioral tests (make real API calls)
-└── docs/
-    └── build_log.md           # Development notes and decisions
+└── tests/
+    ├── test_queries.py        # Unit tests for query functions (no API calls)
+    └── test_scenarios.py      # Behavioral tests (make real API calls)
 ```
 
 ---
@@ -154,7 +158,7 @@ iasc-donor-tool/
 # Unit tests for the data query layer — no API calls, no cost
 pytest tests/test_queries.py -v
 
-# All tests except those that call the Claude API
+# All tests except those that call an LLM API
 pytest tests/ -k "not llm" -v
 
 # Full behavioral tests: real API calls, real cost (~$0.10-0.50 total)
@@ -184,7 +188,7 @@ GPT-5.4 mini ($0.75/$4.50 per MTok in/out) is the default and cheapest option. G
 
 ## Known limitations
 
-- **Mock data only.** The 300-record database is synthetic. Real Salesforce, MailChimp, and WealthEngine integration is out of scope for this prototype.
+- **Mock data only.** The 10,000-record database is synthetic. Live Salesforce, MailChimp, and WealthEngine integration is out of scope for this prototype.
 - **No authentication.** The Streamlit app has no login screen. Do not deploy it publicly with real donor data.
 - **No data export.** Query results are displayed in the chat; there is no CSV download or report generation.
 - **Wealth scores are estimates.** The mock wealth scores (1-10) approximate WealthEngine output. Real scores would come from the WealthEngine API.
@@ -201,6 +205,25 @@ GPT-5.4 mini ($0.75/$4.50 per MTok in/out) is the default and cheapest option. G
 
 **Replace knowledge injection with RAG:** The `load_knowledge_base()` function in `src/knowledge.py` is the single integration point. Replace it with a retrieval function that takes the user's question and returns relevant passages; the rest of the system remains unchanged.
 
-**Add visualizations:** `plotly` is already installed. After Claude returns a response, the relevant query result (as a dict) can be passed to a `plotly` chart and rendered with `st.plotly_chart()` in `src/app.py`.
+**Add visualizations:** `plotly` is already installed. After the model returns a response, the relevant query result (as a dict) can be passed to a `plotly` chart and rendered with `st.plotly_chart()` in `src/app.py`.
 
 **Connect real data:** Replace the SQLite queries in `src/queries.py` with Salesforce API calls (using `simple_salesforce`), MailChimp API calls, or WealthEngine API calls. The function signatures and return formats stay the same; only the data source changes.
+
+---
+
+## Adapting it to your organization
+
+1. **Describe your organization.** Edit `knowledge/org_context.md`. It is a template describing a fictional nonprofit with a publication whose subscribers form a donor pipeline; replace the bracketed prompts and example text with your mission, team roles, data systems, donor base, and known data gaps.
+2. **Set your organization's name and home state.** Set `ORG_NAME` (shown in the UI and prompts; default "Your Organization") and `HOME_STATE` (two-letter code, default `OH`) in your environment or `.env`; the app reads both at startup:
+   ```bash
+   ORG_NAME="Riverside Arts Council"
+   HOME_STATE=WA
+   ```
+3. **Regenerate the mock data** so donors cluster around your home state: `python data/generate_mock_data.py --home-state WA` (see `--help` for record count, seed, and the list of supported states). The generator is a standalone script and does not read `.env`: pass `--home-state`, or export `HOME_STATE` in your shell. Keep the app's `HOME_STATE` and the generated data in sync.
+4. **Or use your own schema.** To work with a real export, adapt the queries in `src/queries.py` and the field list in `data/data_dictionary.md`. Keep real donor data out of version control and out of any public deployment.
+
+---
+
+## License
+
+MIT. See [LICENSE](LICENSE).

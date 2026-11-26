@@ -1,8 +1,8 @@
 """
-Claude API integration for the IASC donor analytics tool.
+LLM integration (OpenAI and Anthropic) for the donor analytics tool.
 
-Handles the tool-use conversation loop: sends user messages to Claude,
-executes tool calls when Claude requests them, and returns the final response
+Handles the tool-use conversation loop: sends user messages to the selected
+model, executes tool calls when the model requests them, and returns the final response
 with token usage metadata.
 """
 
@@ -33,14 +33,14 @@ TOOLS = [
         "input_schema": {
             "type": "object",
             "properties": {
-                "state": {"type": "string", "description": "2-letter state code (e.g., 'VA', 'NY', 'DC')"},
+                "state": {"type": "string", "description": "2-letter state code (e.g., 'OH', 'NY', 'DC')"},
                 "city": {"type": "string", "description": "City name (partial match OK)"},
-                "zip_prefix": {"type": "string", "description": "ZIP code prefix to match (e.g., '229' for Charlottesville)"},
+                "zip_prefix": {"type": "string", "description": "ZIP code prefix to match (e.g., '100' for Manhattan)"},
                 "donor_status": {"type": "string", "enum": ["active", "lapsed", "prospect", "new_donor"], "description": "Filter by donor status"},
                 "min_total_gifts": {"type": "number", "description": "Minimum lifetime giving total in dollars"},
                 "max_total_gifts": {"type": "number", "description": "Maximum lifetime giving total in dollars"},
                 "min_gift_count": {"type": "integer", "description": "Minimum number of gifts made"},
-                "subscription_type": {"type": "string", "enum": ["print", "digital", "both", "none"], "description": "Hedgehog Review subscription type"},
+                "subscription_type": {"type": "string", "enum": ["print", "digital", "both", "none"], "description": "Publication subscription type"},
                 "subscription_status": {"type": "string", "enum": ["active", "expired", "never"], "description": "Subscription status"},
                 "min_wealth_score": {"type": "integer", "description": "Minimum WealthEngine score (1-10)"},
                 "last_gift_before": {"type": "string", "description": "ISO date (YYYY-MM-DD): only contacts whose last gift was before this date"},
@@ -204,9 +204,9 @@ TOOL_FUNCTIONS = {
 def execute_tool(tool_name: str, tool_input: dict) -> str:
     """Execute a tool call and return the result as a JSON string.
 
-    All results are serialized to JSON so Claude can read them.
+    All results are serialized to JSON so the model can read them.
     Errors are caught and returned as error messages (not raised)
-    so Claude can report them gracefully to the user.
+    so the model can report them gracefully to the user.
     """
     if tool_name not in TOOL_FUNCTIONS:
         return json.dumps({"error": f"Unknown tool: {tool_name}"})
@@ -391,14 +391,14 @@ def get_response(
     """Send a user message through the full tool-use conversation loop.
 
     Returns:
-    - The final text response from Claude
+    - The final text response from the model
     - A ResponseUsage object with token usage for this question
 
     The conversation loop:
     1. Decide whether the question needs the knowledge base (keyword check)
-    2. Send message + history + tools to Claude
-    3. If Claude requests tool calls: execute them, append results, repeat
-    4. Once Claude returns a text response: return it
+    2. Send message + history + tools to the model
+    3. If the model requests tool calls: execute them, append results, repeat
+    4. Once the model returns a text response: return it
 
     Token usage is accumulated across all API calls for this one user question.
 
@@ -500,7 +500,7 @@ def get_response(
             session_id=st_session_id,
         )
 
-        # If Claude is done (no tool use), return the text response
+        # If the model is done (no tool use), return the text response
         if response.stop_reason == "end_turn" or not had_tool_use:
             text_blocks = [b.text for b in response.content if hasattr(b, "text")]
             final_text = "\n".join(text_blocks) if text_blocks else "(No response generated)"
@@ -510,7 +510,7 @@ def get_response(
 
             return final_text, response_usage
 
-        # Claude wants to call tools — execute them and collect results
+        # The model wants to call tools — execute them and collect results
         tool_results = []
         for block in response.content:
             if block.type == "tool_use":
@@ -526,7 +526,7 @@ def get_response(
 
         update_progress("Interpreting results...")
 
-        # Append Claude's response (with tool_use blocks) and the tool results.
+        # Append the model's response (with tool_use blocks) and the tool results.
         # The Anthropic API requires that tool results be sent as a "user" turn
         # following the "assistant" turn that requested the tools.
         messages.append({"role": "assistant", "content": response.content})

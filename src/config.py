@@ -1,5 +1,5 @@
 """
-Configuration and constants for the IASC donor analytics tool.
+Configuration and constants for the donor analytics assistant.
 """
 import os
 from pathlib import Path
@@ -36,6 +36,13 @@ AVAILABLE_MODELS = {
 MAX_TOOL_CALLS_PER_TURN = 5  # prevent infinite loops
 MAX_RESULTS_PER_QUERY = 20   # default limit for search results
 
+# Organization configuration. Set ORG_NAME in the environment (or .env) so the
+# UI and prompts name your organization; describe it in knowledge/org_context.md.
+ORG_NAME = os.environ.get("ORG_NAME", "Your Organization")
+# State where the organization is based; the mock data generator clusters
+# donors there, as real donor bases tend to be concentrated near home.
+HOME_STATE = os.environ.get("HOME_STATE", "OH")
+
 # UI configuration
-APP_TITLE = "IASC Donor Analytics"
-APP_SUBTITLE = "AI-powered donor intelligence for the IASC and The Hedgehog Review"
+APP_TITLE = "Donor Analytics Assistant"
+APP_SUBTITLE = f"Ask questions about {ORG_NAME}'s donor database in plain English"

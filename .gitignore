@@ -10,6 +10,9 @@ __pycache__/
 # Generated database (regenerate with: python data/generate_mock_data.py)
 data/donors.db
 
+# Real CRM exports must never be committed; mock data lives in donors.db
+data/*.csv
+
 # Persistent usage log (local only; contains per-session token counts)
 data/usage.db
 
@@ -22,3 +25,6 @@ data/usage.db
 # IDE
 .vscode/
 .idea/
+
+# Node (unused tooling artifacts)
+node_modules/

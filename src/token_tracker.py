@@ -1,5 +1,5 @@
 """
-Token usage tracker for the IASC donor analytics tool.
+Token usage tracker for the donor analytics tool.
 
 Tracks per-response and per-session token usage and estimated costs,
 including prompt caching savings. Designed to be displayed inline with
